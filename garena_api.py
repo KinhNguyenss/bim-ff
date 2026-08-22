@@ -50,14 +50,98 @@ def parse_flexible_time(time_str: str) -> datetime.datetime:
 
     raise ValueError(f"Không nhận diện được thời gian: '{time_str}'")
 
-def clean_team_display_name(raw_name: str, idx: int) -> str:
+def clean_team_display_name(raw_name: str, fallback_idx: int) -> str:
     if not raw_name:
-        return f"Tuyển thủ {idx}"
+        return f"Tuyển thủ {fallback_idx}"
     s = str(raw_name).strip()
     parts = re.split(r'\s*-\s*|\s*\|\s*', s)
     first_part = parts[0].strip() if parts else s
     first_part = re.sub(r'^(team|đội|doi)\s*[\-_:.]*\s*', '', first_part, flags=re.IGNORECASE).strip()
-    return first_part if first_part else f"Tuyển thủ {idx}"
+    return first_part if first_part else f"Tuyển thủ {fallback_idx}"
+
+def extract_best_team_name(team_obj: dict, slot_idx: int) -> str:
+    acc_names = team_obj.get("accountNames", []) or team_obj.get("playerNames", []) or []
+    for p in acc_names:
+        name = str(p).strip()
+        name = re.sub(r'^(team|đội|doi)\s*[\-_:.]*\s*', '', name, flags=re.IGNORECASE).strip()
+        if name and not re.match(r'^\d+$', name):
+            return name
+
+    raw_name = str(team_obj.get("teamName") or "").strip()
+    raw_name = re.sub(r'^(team|đội|doi)\s*[\-_:.]*\s*', '', raw_name, flags=re.IGNORECASE).strip()
+    if raw_name and not re.match(r'^\d+$', raw_name):
+        return raw_name
+
+    return f"Tuyển thủ {slot_idx}"
+
+def is_team_booyah_winner(team_obj: dict) -> bool:
+    """KIỂM TRA CỘT BOOYAH! = 1 CHÍNH XÁC (KHÔNG QUAN TÂM ĐIỂM SỐ HAY HẠ GỤC)"""
+    for key in ["booyah", "isBooyah", "is_booyah", "booyahCount", "win"]:
+        val = team_obj.get(key)
+        if val is not None and str(val).strip() in ["1", "true", "True"]:
+            return True
+
+    # Nếu Garena trả về rank sinh tồn = 1 hoặc điểm hạng = 12
+    if str(team_obj.get("deathRank", "")).strip() == "1" or str(team_obj.get("survivalRank", "")).strip() == "1":
+        return True
+    if str(team_obj.get("rankPts", "")).strip() == "12" or str(team_obj.get("rankPoint", "")).strip() == "12":
+        return True
+
+    return False
+
+def extract_actual_placement_rank(team_obj: dict, fallback_idx: int) -> int:
+    """Xác định hạng sinh tồn (1 -> 12) để cộng điểm hạng chuẩn (12, 9, 8, 7...)"""
+    if is_team_booyah_winner(team_obj):
+        return 1
+
+    for key in ["deathRank", "survivalRank", "placement", "teamRank"]:
+        v = team_obj.get(key)
+        if v is not None and str(v).strip().isdigit():
+            val = int(v)
+            if 1 <= val <= 12:
+                return val
+
+    # Nếu Garena chỉ có rank điểm số, ta suy ngược điểm hạng nếu có
+    total_pts = team_obj.get("score") or team_obj.get("points") or team_obj.get("total_pts")
+    kills = team_obj.get("kill") or team_obj.get("kills") or 0
+    if total_pts is not None and str(total_pts).isdigit() and str(kills).isdigit():
+        calc_rank_pts = int(total_pts) - int(kills)
+        pts_to_rank = {12: 1, 9: 2, 8: 3, 7: 4, 6: 5, 5: 6, 4: 7, 3: 8, 2: 9, 1: 10, 0: 11}
+        if calc_rank_pts in pts_to_rank:
+            return pts_to_rank[calc_rank_pts]
+
+    for key in ["rank", "ranking"]:
+        v = team_obj.get(key)
+        if v is not None and str(v).strip().isdigit():
+            val = int(v)
+            if 1 <= val <= 12:
+                return val
+
+    return fallback_idx
+
+def extract_actual_kills(team_obj: dict) -> int:
+    for key in ["kill", "kills", "total_kills", "totalKills", "killCount"]:
+        v = team_obj.get(key)
+        if v is not None and str(v).strip().isdigit():
+            return int(v)
+    return 0
+
+def extract_ranks_deep(m_data: dict) -> list:
+    if not m_data or not isinstance(m_data, dict):
+        return []
+    candidates = [
+        m_data.get("data", {}).get("match", {}).get("ranks") if isinstance(m_data.get("data"), dict) else None,
+        m_data.get("data", {}).get("ranks") if isinstance(m_data.get("data"), dict) else None,
+        m_data.get("data", {}).get("teams") if isinstance(m_data.get("data"), dict) else None,
+        m_data.get("match", {}).get("ranks") if isinstance(m_data.get("match"), dict) else None,
+        m_data.get("ranks"),
+        m_data.get("teams"),
+        m_data.get("data") if isinstance(m_data.get("data"), list) else None
+    ]
+    for c in candidates:
+        if c and isinstance(c, list) and len(c) > 0:
+            return c
+    return []
 
 async def get_room_results_async(player_uid: str, start_time_str: str, end_time_str: str) -> dict:
     clean_uid = re.sub(r'\D', '', str(player_uid))
@@ -73,12 +157,12 @@ async def get_room_results_async(player_uid: str, start_time_str: str, end_time_
         print(f"❌ [Lỗi Thời Gian]: {e}")
         return {"total_matches": 0, "results": [], "match_booyahs": []}
 
+    garena_start_str = start_dt.strftime("%d/%m/%Y %H:%M")
+    garena_end_str = end_dt.strftime("%d/%m/%Y %H:%M")
     start_ts = int(start_dt.timestamp())
     end_ts = int(end_dt.timestamp())
-    str_start = start_dt.strftime("%Y-%m-%d %H:%M")
-    str_end = end_dt.strftime("%Y-%m-%d %H:%M")
 
-    print(f"🔄 Đang tra cứu UID {clean_uid} ({str_start} ➔ {str_end})...")
+    print(f"🔄 Đang tra cứu UID: {clean_uid} ({garena_start_str} ➔ {garena_end_str})...")
 
     async with async_playwright() as p:
         context = await p.chromium.launch_persistent_context(
@@ -88,11 +172,12 @@ async def get_room_results_async(player_uid: str, start_time_str: str, end_time_
         )
         page = await context.new_page()
 
+        match_ids = []
         try:
-            await page.goto(PAGE_URL, timeout=30000, wait_until="domcontentloaded")
+            await page.goto(PAGE_URL, timeout=35000, wait_until="domcontentloaded")
             await asyncio.sleep(1)
 
-            fetch_js = f"""
+            scrape_ids_js = f"""
             async () => {{
                 const token = localStorage.getItem('token') || localStorage.getItem('access_token') || sessionStorage.getItem('token') || '';
                 const headers = {{
@@ -111,26 +196,24 @@ async def get_room_results_async(player_uid: str, start_time_str: str, end_time_
                     }})
                 }});
                 const findData = await findRes.json();
-                return findData.matches || (findData.id ? [findData] : []);
+                const matches = findData.matches || (findData.id ? [findData] : []);
+                return matches.map(m => m.id || m.matchId).filter(Boolean);
             }}
             """
-            matches_raw = await page.evaluate(fetch_js)
+            match_ids = await page.evaluate(scrape_ids_js)
+
         except Exception as e:
-            print(f"⚠️ Lỗi kết nối Garena: {e}")
-            matches_raw = []
+            print(f"⚠️ Lỗi tìm trận: {e}")
+            match_ids = []
 
-        # Lọc trùng lặp trận đấu
-        unique_matches = []
-        seen_ids = set()
-        for m in (matches_raw or []):
-            mid = str(m.get("id") or m.get("matchId") or "").strip()
-            if mid and mid not in seen_ids:
-                seen_ids.add(mid)
-                unique_matches.append(m)
+        unique_match_ids = []
+        for mid in match_ids:
+            s_mid = str(mid).strip()
+            if s_mid and s_mid not in unique_match_ids:
+                unique_match_ids.append(s_mid)
 
-        unique_matches.sort(key=lambda m: int(m.get("startTime", 0)))
-        total_match_count = len(unique_matches)
-        print(f"📊 Tìm thấy chính xác {total_match_count} trận đấu.")
+        total_match_count = len(unique_match_ids)
+        print(f"📊 Tìm thấy {total_match_count} trận đấu hợp lệ.")
 
         if total_match_count == 0:
             await context.close()
@@ -139,8 +222,7 @@ async def get_room_results_async(player_uid: str, start_time_str: str, end_time_
         teams_db = []
         match_booyahs = []
 
-        for m in unique_matches:
-            mid = m.get("id") or m.get("matchId")
+        for game_idx, mid in enumerate(unique_match_ids, 1):
             fetch_match_js = f"""
             async () => {{
                 const token = localStorage.getItem('token') || localStorage.getItem('access_token') || '';
@@ -156,45 +238,36 @@ async def get_room_results_async(player_uid: str, start_time_str: str, end_time_
             }}
             """
             m_data = await page.evaluate(fetch_match_js)
-            if not m_data:
+            ranks = extract_ranks_deep(m_data)
+
+            if not ranks:
                 continue
 
-            ranks = (
-                m_data.get("match", {}).get("ranks", [])
-                or m_data.get("ranks", [])
-                or m_data.get("teams", [])
-                or []
-            )
-            ranks.sort(key=lambda x: int(x.get("rank", 99)))
-
-            match_winner_name = ""
+            # TÌM CHÍNH XÁC ĐỘI ĐẠT BOOYAH = 1 CỦA GAME ĐẤU
+            game_winner_entry = next((r for r in ranks if is_team_booyah_winner(r)), None)
+            game_booyah_team_name = ""
 
             for idx, r in enumerate(ranks, 1):
-                rank_num = int(r.get("rank", idx))
-                kills = int(r.get("kill", 0) or r.get("kills", 0) or r.get("total_kills", 0))
-                rank_pts = ESPORTS_RANK_POINTS.get(rank_num, 0)
+                actual_rank = extract_actual_placement_rank(r, idx)
+                kills = extract_actual_kills(r)
+                rank_pts = ESPORTS_RANK_POINTS.get(actual_rank, 0)
 
                 acc_ids = set([str(x).strip() for x in (r.get("playerAccountIds", []) or []) if str(x).strip()])
-                acc_names = [str(x).strip() for x in (r.get("accountNames", []) or r.get("playerNames", []) or []) if str(x).strip()]
-                
-                raw_name = str(r.get("teamName") or "").strip()
-                if not raw_name or re.match(r'^\d+$', raw_name):
-                    raw_name = acc_names[0] if acc_names else f"Tuyển thủ {idx}"
-                clean_name_str = clean_team_display_name(raw_name, idx)
+                team_display_name = extract_best_team_name(r, idx)
 
-                # So khớp đội chính xác
+                # Gom nhóm đội qua các trận
                 matched = None
                 for t in teams_db:
-                    if acc_ids and t["uids"] and len(acc_ids.intersection(t["uids"])) >= 2:
+                    if acc_ids and t["uids"] and len(acc_ids.intersection(t["uids"])) >= 1:
                         matched = t
                         break
-                    if clean_name_str.lower() == t["team_name"].lower() and not re.match(r'^tuyển thủ \d+$', clean_name_str, flags=re.IGNORECASE):
+                    if team_display_name.lower() == t["team_name"].lower():
                         matched = t
                         break
 
                 if not matched:
                     matched = {
-                        "team_name": clean_name_str,
+                        "team_name": team_display_name,
                         "uids": acc_ids,
                         "kills": 0,
                         "rank_pts": 0,
@@ -205,21 +278,28 @@ async def get_room_results_async(player_uid: str, start_time_str: str, end_time_
                 else:
                     if acc_ids:
                         matched["uids"].update(acc_ids)
+                    if re.match(r'^tuyển thủ \d+$', matched["team_name"], flags=re.IGNORECASE) and not re.match(r'^tuyển thủ \d+$', team_display_name, flags=re.IGNORECASE):
+                        matched["team_name"] = team_display_name
 
                 matched["kills"] += kills
                 matched["rank_pts"] += rank_pts
                 matched["total_pts"] += (rank_pts + kills)
 
-                # Ghi nhận đội Top 1 của Game này
-                if rank_num == 1 and not match_winner_name:
-                    match_winner_name = matched["team_name"]
+                # Nếu đội này chính là đội có BOOYAH = 1
+                if game_winner_entry and (r is game_winner_entry) and not game_booyah_team_name:
+                    game_booyah_team_name = matched["team_name"]
 
-            if match_winner_name:
-                match_booyahs.append(match_winner_name)
+            # Lưu chính xác đội thắng vào danh sách Map
+            if game_booyah_team_name:
+                match_booyahs.append(game_booyah_team_name)
+            elif game_winner_entry:
+                match_booyahs.append(extract_best_team_name(game_winner_entry, 1))
+            else:
+                match_booyahs.append(extract_best_team_name(ranks[0], 1))
 
         await context.close()
 
-        # 🌟 KHÓA CHẶT BOOYAH BẤT BIẾN: Chỉ cộng Booyah theo danh sách thắng thực tế của từng Map
+        # 🌟 KHÓA CHẶT BOOYAH: Mỗi đội chỉ nhận Booyah đúng bằng số lần thắng trận thực tế
         for t in teams_db:
             t["booyah"] = sum(1 for w in match_booyahs if w.lower() == t["team_name"].lower())
 

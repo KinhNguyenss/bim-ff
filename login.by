@@ -1,0 +1,28 @@
+import asyncio
+from playwright.async_api import async_playwright
+
+USER_DATA_DIR = "./garena_browser_session"
+
+async def main():
+    print("=" * 50)
+    print("🚀 Đang mở trình duyệt để lưu phiên đăng nhập Garena...")
+    print("👉 Hãy đăng nhập tài khoản Garena trên cửa sổ vừa hiện ra.")
+    print("👉 Sau khi thấy giao diện trang tính điểm, quay lại đây nhấn phím Enter để hoàn tất.")
+    print("=" * 50)
+
+    async with async_playwright() as p:
+        context = await p.chromium.launch_persistent_context(
+            user_data_dir=USER_DATA_DIR,
+            headless=False,  # Mở cửa sổ trực quan để bạn thao tác
+            args=["--disable-blink-features=AutomationControlled"]
+        )
+        page = await context.new_page()
+        await page.goto("https://congdong.ff.garena.vn/tinh-diem")
+        
+        # Chờ bạn đăng nhập xong
+        input("\n👉 Sau khi đã đăng nhập xong trên web, nhấn phím ENTER tại đây để lưu: ")
+        await context.close()
+        print("\n✅ Đã lưu phiên đăng nhập thành công! Giờ bạn có thể chạy bot bình thường.")
+
+if __name__ == "__main__":
+    asyncio.run(main())

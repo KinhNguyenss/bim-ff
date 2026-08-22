@@ -7,31 +7,30 @@ from PIL import Image, ImageDraw, ImageFont
 TEMPLATE_PATH = "./templates/naruto_template.png"
 
 def sanitize_text(text: str, default_idx: int = 1) -> str:
-    """Loại bỏ triệt để 100% các ký tự tàng hình gây ô vuông và chuẩn hóa Free Fire Nickname"""
+    """Lọc sạch 100% khoảng trắng tàng hình, mã lỗi PUA và chuẩn hóa ký tự Free Fire"""
     if not text:
         return f"Tuyển thủ {default_idx}"
 
     s = str(text).strip()
-    # 1. Bỏ tiền tố Team/Đội
     s = re.sub(r'^(team|đội|doi)\s*[\-_:.]*\s*', '', s, flags=re.IGNORECASE).strip()
 
-    # 2. Thay thế icon quả táo Apple PUA
+    # 1. Chuyển đổi mã Apple logo
     s = s.replace('\uf8ff', '🍎').replace('', '🍎')
 
-    # 3. Lọc sạch TOÀN BỘ khoảng cách tàng hình Free Fire gây lỗi ô vuông □
+    # 2. Khử toàn bộ mã khoảng trắng tàng hình Free Fire
     s = s.replace('\u3164', ' ')  # Hangul Filler
-    s = s.replace('\uffa0', ' ')  # Halfwidth Hangul Filler
+    s = s.replace('\uffa0', ' ')
     s = s.replace('\u2800', ' ')  # Braille Blank
-    s = s.replace('\u200b', '')   # Zero-width space
+    s = s.replace('\u200b', '')
     s = s.replace('\u200c', '')
     s = s.replace('\u200d', '')
     s = s.replace('\ufeff', '')
     s = s.replace('\u00a0', ' ')
 
-    # 4. Chuẩn hóa nụ cười Free Fire ×͜× thành dạng liền nét chuẩn
+    # 3. Chuẩn hóa nụ cười Free Fire
     s = s.replace('\u035c', '‿').replace('\u035d', '‿')
 
-    # 5. Xóa các ký tự mã vùng riêng (PUA) không hiển thị được
+    # 4. Bỏ các mã Private Use Area
     cleaned = []
     for c in s:
         code = ord(c)
@@ -40,7 +39,6 @@ def sanitize_text(text: str, default_idx: int = 1) -> str:
         cleaned.append(c)
     s = "".join(cleaned)
 
-    # Rút gọn khoảng trắng thừa
     s = re.sub(r'\s+', ' ', s).strip()
     s = unicodedata.normalize('NFC', s)
     return s if s else f"Tuyển thủ {default_idx}"
@@ -123,7 +121,7 @@ def pick_font_for_char(char: str, font_pack: dict):
 
     if 0xA980 <= code <= 0xA9DF:
         return font_pack["javanese"]
-    if 0x0F00 <= code <= 0x0FFF or (0x1B00 <= code <= 0x1B7F) or (0x1960 <= code <= 0x19FF):
+    if (0x0F00 <= code <= 0x0FFF) or (0x1B00 <= code <= 0x1B7F) or (0x1960 <= code <= 0x19FF):
         return font_pack["tibetan"]
     if (0x4E00 <= code <= 0x9FFF) or (0x2500 <= code <= 0x259F) or (0x3000 <= code <= 0x303F) or (0x5300 <= code <= 0x53FF):
         return font_pack["cjk"]
@@ -134,7 +132,7 @@ def pick_font_for_char(char: str, font_pack: dict):
 
     if has_glyph(font_pack["main"], char):
         return font_pack["main"]
-    for f in [font_pack["cjk"], font_pack["symbol"], font_pack["tibetan"], font_pack["javanese"]]:
+    for f in [font_pack["tibetan"], font_pack["symbol"], font_pack["cjk"], font_pack["javanese"]]:
         if has_glyph(f, char):
             return f
 
@@ -166,7 +164,6 @@ def draw_text_clean(draw, xy, text, font_pack, fill="#FFFFFF", anchor="lm", max_
     else:
         curr_x = x
 
-    # Vẽ chữ sắc nét, chuẩn từng ký tự
     for char, f, w in char_items:
         draw.text((curr_x, y), char, font=f, fill=fill, anchor="lm")
         curr_x += w

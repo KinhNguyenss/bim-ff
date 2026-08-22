@@ -4,9 +4,10 @@ from discord import app_commands
 import asyncio
 from garena_api import get_room_results_async
 from image_builder import draw_leaderboard
-
+import os
+from dotenv import load_dotenv
 # 👉 Dán Token Discord Bot của bạn vào đây
-TOKEN = "MTUzOTA2NDI2NjgxOTM3OTIxMA.Gzxw-L.iuQ_3P7UZAohKg6sHYnON-dDPfBovYt8DacEDk"
+TOKEN = os.getenv("DISCORD_TOKEN")
 
 intents = discord.Intents.default()
 bot = commands.Bot(command_prefix="!", intents=intents)
