@@ -1,3 +1,5 @@
-2026/08/21-22:29:44.134 2848 Reusing MANIFEST D:\Bim\ff_bot\garena_browser_session\Default\Local Storage\leveldb/MANIFEST-000001
-2026/08/21-22:29:44.142 2848 Recovering log #4
-2026/08/21-22:29:44.142 2848 Reusing old log D:\Bim\ff_bot\garena_browser_session\Default\Local Storage\leveldb/000004.log 
+2026/08/24-21:39:36.541 2847 Recovering log #43
+2026/08/24-21:39:36.737 2847 Level-0 table #45: started
+2026/08/24-21:39:37.167 2847 Level-0 table #45: 180 bytes OK
+2026/08/24-21:39:37.869 2847 Delete type=3 #41
+2026/08/24-21:39:37.869 2847 Delete type=0 #43

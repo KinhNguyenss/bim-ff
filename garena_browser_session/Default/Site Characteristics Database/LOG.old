@@ -1,3 +1,5 @@
-2026/08/21-22:13:01.627 3438 Reusing MANIFEST D:\Bim\ff_bot\garena_browser_session\Default\Site Characteristics Database/MANIFEST-000001
-2026/08/21-22:13:01.638 3438 Recovering log #3
-2026/08/21-22:13:01.638 3438 Reusing old log D:\Bim\ff_bot\garena_browser_session\Default\Site Characteristics Database/000003.log 
+2026/08/24-21:39:36.289 2852 Recovering log #21
+2026/08/24-21:39:36.745 2852 Level-0 table #23: started
+2026/08/24-21:39:37.168 2852 Level-0 table #23: 190 bytes OK
+2026/08/24-21:39:37.999 2852 Delete type=3 #19
+2026/08/24-21:39:38.000 2852 Delete type=0 #21

@@ -1,3 +1,14 @@
-2026/08/21-22:37:22.455 b7c Reusing MANIFEST D:\Bim\ff_bot\garena_browser_session\Default\shared_proto_db/MANIFEST-000001
-2026/08/21-22:37:22.455 b7c Recovering log #3
-2026/08/21-22:37:22.456 b7c Reusing old log D:\Bim\ff_bot\garena_browser_session\Default\shared_proto_db/000003.log 
+2026/08/24-21:52:39.069 2a1e Recovering log #29
+2026/08/24-21:52:39.101 2a1e Level-0 table #31: started
+2026/08/24-21:52:39.309 2a1e Level-0 table #31: 2827 bytes OK
+2026/08/24-21:52:39.622 2a1e Delete type=0 #29
+2026/08/24-21:52:39.622 2a1e Delete type=3 #27
+2026/08/24-21:52:39.622 2a1f Compacting 4@0 + 1@1 files
+2026/08/24-21:52:39.821 2a1f Generated table #33@0: 102 keys, 6258 bytes
+2026/08/24-21:52:39.821 2a1f Compacted 4@0 + 1@1 files => 6258 bytes
+2026/08/24-21:52:39.950 2a1f compacted to: files[ 0 1 0 0 0 0 0 ]
+2026/08/24-21:52:39.951 2a1f Delete type=2 #22
+2026/08/24-21:52:39.952 2a1f Delete type=2 #31
+2026/08/24-21:52:39.952 2a1f Delete type=2 #20
+2026/08/24-21:52:39.952 2a1f Delete type=2 #28
+2026/08/24-21:52:39.952 2a1f Delete type=2 #25

@@ -1,3 +1,5 @@
-2026/08/21-22:29:44.161 944 Reusing MANIFEST D:\Bim\ff_bot\garena_browser_session\Default\shared_proto_db\metadata/MANIFEST-000001
-2026/08/21-22:29:44.161 944 Recovering log #3
-2026/08/21-22:29:44.161 944 Reusing old log D:\Bim\ff_bot\garena_browser_session\Default\shared_proto_db\metadata/000003.log 
+2026/08/24-18:24:03.671 fae Recovering log #30
+2026/08/24-18:24:03.773 fae Level-0 table #32: started
+2026/08/24-18:24:04.084 fae Level-0 table #32: 124 bytes OK
+2026/08/24-18:24:04.918 fae Delete type=0 #30
+2026/08/24-18:24:04.918 fae Delete type=3 #28
